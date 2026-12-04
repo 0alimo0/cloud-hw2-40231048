@@ -1,0 +1,7 @@
+**
+!Dockerfile.redis
+!requirements-redis.txt
+!app/
+!app/**
+app/**/__pycache__/
+app/**/*.pyc

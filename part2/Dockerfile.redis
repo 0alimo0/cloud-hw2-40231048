@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY requirements-redis.txt .
+RUN pip install --no-cache-dir -r requirements-redis.txt
+COPY app/ ./app/
+EXPOSE 8000
+CMD ["python", "-m", "app.redis_service"]

@@ -54,3 +54,24 @@ For the simultaneous removal check, first fill an empty queue with
 ```sh
 python tools/concurrent_next.py --url http://127.0.0.1:8000
 ```
+
+## Redis and Prometheus
+
+Run the optional stack with a separate project and set `APP_PORT` to an
+unused port in `.env`. The app uses the internal Redis service at
+`redis://db:6379/0`; the host does not need a published Redis port.
+
+```sh
+docker compose -p hw2-redis -f compose.redis.yaml --profile metrics up -d --build --scale app=3
+docker compose -p hw2-redis -f compose.redis.yaml --profile metrics ps
+```
+
+Omit `--profile metrics` to run Redis without Prometheus. With the profile
+enabled, open `http://127.0.0.1:9090/targets` (or use `PROM_PORT`). The
+three app targets are discovered separately. Use `max(queue_length)` for the
+shared queue and sum rates across replicas for request counts and latencies.
+The exporter reports Redis availability independently of the scrape status.
+
+Redis appends writes to an AOF on `redis-data` and syncs about every second.
+Recreate only the DB container to check persistence, retaining its volume.
+After a sudden failure, recent unsynced operations may be lost.
