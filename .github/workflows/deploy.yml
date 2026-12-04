@@ -35,9 +35,11 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
       - uses: actions/configure-pages@v5
       - name: Set version in the published copy
+        id: source
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           mkdir site-output
           cp -a part2/site/. site-output/
           grep -q '__VERSION__' site-output/index.html
@@ -50,10 +52,42 @@ jobs:
           page.write_text(text.replace("__VERSION__", os.environ["RELEASE_TAG"]), encoding="utf-8")
           PY
       - uses: actions/upload-pages-artifact@v4
+        id: upload
         with:
           name: github-pages-${{ github.run_attempt }}
           path: site-output
-      - uses: actions/deploy-pages@v4
+      - name: Deploy the selected commit to GitHub Pages
+        uses: actions/github-script@v8
         id: deploy
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
         with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+          script: |
+            const repo = context.repo;
+            // Use the tagged source SHA so a rollback has a different Pages
+            // build ID from an automatic publish of the workflow's main SHA.
+            const { data: deployment } = await github.request(
+              "POST /repos/{owner}/{repo}/pages/deployments", {
+                ...repo,
+                artifact_id: Number(process.env.ARTIFACT_ID),
+                pages_build_version: process.env.SOURCE_SHA,
+                oidc_token: await core.getIDToken(),
+              },
+            );
+            core.info(`Pages deployment ${deployment.id} uses source ${process.env.SOURCE_SHA}`);
+            for (let attempt = 0; attempt < 36; attempt++) {
+              const { data } = await github.request(
+                "GET /repos/{owner}/{repo}/pages/deployments/{pages_deployment_id}",
+                { ...repo, pages_deployment_id: deployment.id },
+              );
+              if (data.status === "succeed") {
+                core.setOutput("page_url", deployment.page_url);
+                return;
+              }
+              if (/fail|cancel|error|lost/i.test(data.status)) {
+                throw new Error(`Pages deployment ended with status ${data.status}`);
+              }
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw new Error("Pages deployment did not finish in three minutes");
