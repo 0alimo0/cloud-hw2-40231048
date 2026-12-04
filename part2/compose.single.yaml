@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    environment:
+      PORT: "8000"
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:${APP_PORT:?Set APP_PORT in .env}:8000"
+    volumes:
+      - queue-data:/data
+volumes:
+  queue-data:

@@ -1,0 +1,44 @@
+# Lab queue
+
+The service uses Python 3.12 and stores the waiting names in FIFO order.
+
+## Test on Linux
+
+From `part2/`:
+
+```sh
+python -m pip install -r requirements-dev.txt
+pytest
+```
+
+On Windows, run those commands in a Linux Docker container or WSL.
+
+## Single container
+
+From `part2/`, copy `.env.example` to `.env` and set `APP_PORT` if needed.
+
+```sh
+docker compose -p hw2-single -f compose.single.yaml up -d --build
+docker compose -p hw2-single -f compose.single.yaml ps
+```
+
+Import `postman/lab-queue.postman_collection.json` in Postman. Set `baseUrl`
+to the published port and send `GET /health`, `POST /join` with
+`{"name":"Ali"}`, and `POST /next` in that order. The `queue-data` volume
+persists when the app container is recreated. Use `down` without `-v` to stop
+the stack while keeping the queue.
+
+## Three replicas
+
+Stop the single-container stack first if it uses the same port.
+
+```sh
+docker compose -p hw2-file up -d --build --scale app=3
+docker compose -p hw2-file ps
+docker compose -p hw2-file logs proxy
+python tools/concurrent_join.py --url http://127.0.0.1:8000 --drain
+```
+
+Use a fresh project or a confirmed empty test queue for concurrency checks.
+The `--drain` option consumes the queue. Nginx sends requests to the replicas
+it discovers via Docker DNS and logs the upstream addresses.
