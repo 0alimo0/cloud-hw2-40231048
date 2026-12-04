@@ -42,3 +42,15 @@ python tools/concurrent_join.py --url http://127.0.0.1:8000 --drain
 Use a fresh project or a confirmed empty test queue for concurrency checks.
 The `--drain` option consumes the queue. Nginx sends requests to the replicas
 it discovers via Docker DNS and logs the upstream addresses.
+
+The final implementation uses an exclusive Linux `flock` on a separate
+`queue.lock` file for both operations. The lock covers reading, writing and
+computing the ticket. A temporary file in the same directory is atomically
+renamed over `queue.txt` while the lock is held.
+
+For the simultaneous removal check, first fill an empty queue with
+`concurrent_join.py` without `--drain`, then run:
+
+```sh
+python tools/concurrent_next.py --url http://127.0.0.1:8000
+```
