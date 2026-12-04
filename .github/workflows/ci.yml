@@ -106,11 +106,14 @@ jobs:
           cp -a part2/site/. site-output/
           grep -q '__VERSION__' site-output/index.html
           sed -i "s/__VERSION__/${VERSION}/g" site-output/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site-output
       - uses: actions/deploy-pages@v4
         id: deploy
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   tag:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

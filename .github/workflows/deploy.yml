@@ -49,8 +49,11 @@ jobs:
           text = page.read_text(encoding="utf-8")
           page.write_text(text.replace("__VERSION__", os.environ["RELEASE_TAG"]), encoding="utf-8")
           PY
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site-output
       - uses: actions/deploy-pages@v4
         id: deploy
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
