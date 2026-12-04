@@ -1,0 +1,56 @@
+name: Deploy a saved Pages version
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to deploy
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: lab-queue-publish
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check the tag format
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: git check-ref-format "refs/tags/${RELEASE_TAG}"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/configure-pages@v5
+      - name: Set version in the published copy
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          mkdir site-output
+          cp -a part2/site/. site-output/
+          grep -q '__VERSION__' site-output/index.html
+          RELEASE_TAG="$RELEASE_TAG" python - <<'PY'
+          import os
+          from pathlib import Path
+
+          page = Path("site-output/index.html")
+          text = page.read_text(encoding="utf-8")
+          page.write_text(text.replace("__VERSION__", os.environ["RELEASE_TAG"]), encoding="utf-8")
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site-output
+      - uses: actions/deploy-pages@v4
+        id: deploy
